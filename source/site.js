@@ -1,26 +1,36 @@
 
 const forms=[...document.querySelectorAll('.trip')],d=new Date();
 const today=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-const draw=f=>{
-  const v=n=>f.elements[n].value.trim();
-  const day=v('date')&&new Date(v('date')+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
-  const n=Math.min(8,Math.max(1,parseInt(v('people'))||1));
-  const m=`Hi MSF, I’d like to book: ${v('kind').toLowerCase().replace(/s$/,'')}, from ${v('from')||'…'} to ${v('to')||'…'}${day?', '+day:''}${v('time')?' at '+v('time'):''}, ${n} passenger${n>1?'s':''}.${v('notes')?' '+v('notes'):''}`;
-  f.querySelector('.msg').textContent=m;
-  f.querySelector('.send').href='sms:+447932387760?&body='+encodeURIComponent(m);
-};
-const pick=k=>forms.forEach(f=>{f.elements.kind.value=k;draw(f)});
+const pick=k=>forms.forEach(f=>{f.elements.kind.value=k});
+const call='call us on 07932 387760';
 for(const f of forms){
   f.elements.date.min=today;
-  const err=f.querySelector('.err');
-  for(const t of ['input','change'])f.addEventListener(t,()=>{draw(f);err.hidden=true});
-  f.addEventListener('submit',e=>e.preventDefault());
-  f.querySelector('.send').addEventListener('click',e=>{
-    const miss=[['from','a pick-up'],['to','a destination'],['date','a date'],['time','a time']].filter(x=>!f.elements[x[0]].value.trim());
-    if(!miss.length)return;
-    e.preventDefault();err.textContent='Please add '+miss.map(x=>x[1]).join(', ').replace(/, ([^,]*)$/,' and $1')+'.';err.hidden=false;f.elements[miss[0][0]].focus();
+  const v=n=>f.elements[n].value.trim(),err=f.querySelector('.err'),msg=f.querySelector('.msg'),btn=f.querySelector('.send');
+  const fail=(t,n)=>{err.textContent=t;err.hidden=false;if(n)f.elements[n].focus()};
+  for(const t of ['input','change'])f.addEventListener(t,()=>{err.hidden=true;msg.textContent=''});
+  f.addEventListener('submit',async e=>{
+    e.preventDefault();
+    if(btn.disabled)return;
+    err.hidden=true;msg.textContent='';
+    const miss=[['name','your name'],['phone','a mobile number'],['from','a pick-up'],['to','a destination'],['date','a date'],['time','a time']].filter(x=>!v(x[0]));
+    if(miss.length)return fail('Please add '+miss.map(x=>x[1]).join(', ').replace(/, ([^,]*)$/,' and $1')+'.',miss[0][0]);
+    if(v('phone').replace(/\D/g,'').length<10)return fail('Please check your mobile number.','phone');
+    if(!f.elements.email.checkValidity())return fail('Please check your email address.','email');
+    if(!f.elements.date.checkValidity())return fail('Please choose a date from today onwards.','date');
+    if(!v('people')||!f.elements.people.checkValidity())return fail('Please enter between 1 and 8 passengers.','people');
+    if(!v('access_key'))return fail(`Online booking isn’t switched on yet, so please ${call}.`);
+    const day=new Date(v('date')+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+    const data={access_key:v('access_key'),subject:`Booking request: ${v('kind')}, ${day} at ${v('time')}`,botcheck:f.elements.botcheck.checked,
+      Name:v('name'),Phone:v('phone'),...(v('email')&&{email:v('email')}),Journey:v('kind'),'Pick-up':v('from'),'Going to':v('to'),Date:day,Time:v('time'),Passengers:v('people'),Notes:v('notes')||'None'};
+    btn.disabled=true;btn.textContent='Sending…';
+    try{
+      const r=await fetch(f.action,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(data)});
+      if(!r.ok||!(await r.json()).success)throw 0;
+      f.reset();
+      msg.textContent='Thank you, your request has been sent. Your booking is agreed once you’ve heard back from us.';
+    }catch{fail(`Sorry, that didn’t send. Please try again, or ${call}.`)}
+    btn.disabled=false;btn.textContent='Send booking request';
   });
-  draw(f);
 }
 const menu=document.querySelector('.menu');
 document.addEventListener('click',e=>{

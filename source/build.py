@@ -8,6 +8,7 @@ PHONE2=('07725 139109','+447725139109')
 PHONE2_OK=False           # the 5 is hard to read in the client's notes
 DOMAIN='https://msfprivatehire.co.uk'
 EMAIL=ADDRESS=HOURS=LICENCE=PAYMENT=AIRPORTS=KEEP=OWNER=None   # fill in as text once the client confirms
+FORM_KEY=None             # Web3Forms access key: it sends booking emails to the inbox it was made for, and is safe to publish
 CARS=[dict(img='car.webp',name='Ford Galaxy',alt='MSF’s red Ford Galaxy',text='A roomy people carrier in deep red, for local trips, luggage runs and long distance journeys.',seats=None)]
 
 L=json.load(open('logo.json')); PREVIEW=True
@@ -48,29 +49,33 @@ S=[
  ['The full address at both ends','The time you need to arrive','How many people and how much luggage','Whether you’d like to stop on the way, or be brought back']),
 ]
 GO='<a class="btn go" href="@book"{}>Book now</a>'
-def form(p): return f'''<form class="trip" id="{p}trip" novalidate>
+def form(p): return f'''<form class="trip" id="{p}trip" method="post" action="https://api.web3forms.com/submit" novalidate>
+<input type="hidden" name="access_key" value="{FORM_KEY or ''}"><input type="hidden" name="subject" value="New booking request from the website"><input type="checkbox" name="botcheck" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none">
+<label>Your name<input id="{p}name" name="name" autocomplete="name"></label>
+<label>Mobile number<input id="{p}phone" name="phone" type="tel" autocomplete="tel"></label>
+<label class="wide">Email (optional)<input id="{p}email" name="email" type="email" autocomplete="email"></label>
 <label class="wide">Pick-up<input id="{p}from" name="from" autocomplete="off" placeholder="Address or postcode"></label>
 <label class="wide">Going to<input id="{p}to" name="to" autocomplete="off" placeholder="Airport, station, address"></label>
 <label>Date<input id="{p}date" name="date" type="date"></label><label>Time<input id="{p}time" name="time" type="time"></label>
 <label>Passengers<input id="{p}people" name="people" type="number" min="1" max="8" inputmode="numeric" value="1"></label>
 <label>Journey<select id="{p}kind" name="kind">{''.join(f'<option>{s[2]}</option>' for s in S)}</select></label>
 <label class="wide">Anything else (optional)<input id="{p}notes" name="notes" autocomplete="off" placeholder="Flight number, cases, return trip"></label>
-<div class="wide out"><p class="msg" aria-live="polite"></p><p class="err" role="alert" hidden></p>
-<a class="btn send" href="sms:{PHONE1[1]}">Text this to MSF</a><small>Opens your messages app. Your booking is agreed once MSF reply.</small></div></form>'''
-def bookband(p,h='h2',t='Book your journey'): return f'<section class="book"><div class="in"><div><{h}>{t}</{h}><p class="lead">{"Call either number" if PREVIEW or PHONE2_OK else "Call us"}, or fill in your trip and send it as a text.</p>{nums()}</div>{form(p)}</div></section>'
+<div class="wide out"><p class="msg" role="status"></p><p class="err" role="alert" hidden></p>
+<button class="btn send" type="submit">Send booking request</button><small>We’ll reply by phone or email. Your booking is agreed once you’ve heard back from us.</small></div>{'' if FORM_KEY else tag('the Web3Forms key that switches on booking emails')}</form>'''
+def bookband(p,h='h2',t='Book your journey'): return f'<section class="book"><div class="in"><div><{h}>{t}</{h}><p class="lead">{"Call either number" if PREVIEW or PHONE2_OK else "Call us"}, or fill in your trip and send it to us.</p>{nums()}</div>{form(p)}</div></section>'
 def fleet(h='h2',btn=True):
     li=''.join(f'<li><div class="pic"><img src="{c["img"]}" width="1500" height="1080" alt="{c["alt"]}"></div><div><h3>{c["name"]}</h3><p>{c["text"]}</p>'+(f'<p class="seats">Up to {c["seats"]} passengers</p>' if c['seats'] else tag('how many passengers it takes'))+f'<p class="act">{GO.format("")}</p></div></li>' for c in CARS)
     return f'<section class="fleet"><div class="in"><{h}>Our fleet</{h}><ul>{li}</ul></div></section>'
 def services(h='h2',t='Where can we take you?'): return f'<section class="journeys in"><{h}>{t}</{h}>'+('' if h=='h2' else '<p class="lead">Every journey is booked ahead, with a licensed, DBS vetted driver.</p>')+tag('happy with “Local journeys” in place of “Local taxi services”?')+'<ul>'+''.join(f'<li><a href="@{s[0]}">{icon(s[1])}<span><strong>{s[2]}</strong>{s[3]}</span></a></li>' for s in S)+'</ul></section>'
 ABOUT='''<p>At MSF Private Hire – Transport, we pride ourselves on providing dependable, friendly and professional private hire services.</p><p>Our commitment is to ensure every passenger enjoys a safe, comfortable and stress-free journey.</p><p>Whether travelling locally or long distance, we are dedicated to arriving on time, every time.</p>'''
-STEPS='''<section class="steps in"><h2>How booking works</h2><ol><li><h3>Tell us your trip</h3><p>Call, or use the booking form to write a text with the details in it.</p></li><li><h3>We reply to agree it</h3><p>Your car is booked once you’ve heard back from us, so you’re never left guessing.</p></li><li><h3>Your driver arrives</h3><p>A licensed, DBS vetted driver collects you at the time agreed.</p></li></ol></section>'''
+STEPS='''<section class="steps in"><h2>How booking works</h2><ol><li><h3>Tell us your trip</h3><p>Call, or send us the details with the booking form.</p></li><li><h3>We reply to agree it</h3><p>Your car is booked once you’ve heard back from us, so you’re never left guessing.</p></li><li><h3>Your driver arrives</h3><p>A licensed, DBS vetted driver collects you at the time agreed.</p></li></ol></section>'''
 def service(s):
     slug,ic,nm,line,h,intro,ask=s; i=S.index(s); more=[S[(i+k)%9] for k in (1,2,3)]
     return f'''<section class="top"><div class="in split"><div><h1>{h}</h1><p class="lead">{intro}</p><p class="act"><a class="btn go" href="@book" data-kind="{nm}">Book now</a></p>{tag('which airports to name here') if ic=='air' and not AIRPORTS else (f'<p>{AIRPORTS}</p>' if ic=='air' else '')}</div>{icon(ic,'big')}</div></section>
 <section class="tell"><div class="in split"><h2>What to tell us when you book</h2><ul>{''.join(f'<li>{a}</li>' for a in ask)}</ul></div></section>
 <section class="more in"><h2>Other journeys</h2><ul>{''.join(f'<li><a href="@{m[0]}">{icon(m[1])}<span><strong>{m[2]}</strong>{m[3]}</span></a></li>' for m in more)}</ul></section>'''
 def pages():
-    P=[('home','MSF Private Hire | Private hire across Gloucestershire','Reliable, safe and professional private hire in Gloucester and surrounding areas. Airport transfers, local journeys, school and hospital transport. Book by phone or text.',
+    P=[('home','MSF Private Hire | Private hire across Gloucestershire','Reliable, safe and professional private hire in Gloucester and surrounding areas. Airport transfers, local journeys, school and hospital transport. Book by phone or online.',
 f'''<section class="hero"><div class="in stage"><div class="words"><h1>Your safety is our priority</h1><p>Reliable, safe and professional private hire across Gloucestershire.</p>{GO.format("")}<a class="also" href="tel:{PHONE1[1]}">or call {PHONE1[0]}</a></div><div class="scene">{mark('halo','url(#gold)')}{mark('wet','url(#gold)','345 560 806 241','preserveAspectRatio="xMidYMax slice"')}</div></div></section>
 {fleet()}{services()}{bookband('h-')}
 <section class="about"><div class="in split"><h2>Licensed, DBS vetted drivers, on time every time</h2><div>{ABOUT}<p><a href="@about">More about MSF</a></p></div></div></section>'''),
@@ -79,13 +84,13 @@ f'''<section class="hero"><div class="in stage"><div class="words"><h1>Your safe
 ('about','About us | MSF Private Hire, Gloucester','Dependable, friendly and professional private hire from licensed, DBS vetted drivers in Gloucester.',f'''<section class="top"><div class="in split"><div><h1>About MSF Private Hire</h1><p class="lead">Whether it’s an airport transfer or a local journey, we provide reliable, comfortable and punctual transport throughout Gloucester and surrounding areas.</p></div>{mark('big','url(#gold)')}</div></section>
 <section class="tell"><div class="in split"><h2>Your safety is our priority</h2><p class="say">Our licensed, DBS vetted drivers are committed to providing a safe, professional and dependable service for every journey.</p></div></section>
 <section class="about"><div class="in split"><h2>What we promise</h2><div>{ABOUT}</div></div></section>{STEPS}'''),
-('book','Book a journey | MSF Private Hire, Gloucester','Book private hire in Gloucester by phone, or fill in your trip and send it as a text.',bookband('b-','h1')+STEPS),
+('book','Book a journey | MSF Private Hire, Gloucester','Book private hire in Gloucester by phone, or send your trip details online.',bookband('b-','h1')+STEPS),
 ('contact','Contact | MSF Private Hire, Gloucester','Phone numbers and common questions for MSF Private Hire, Gloucester.',f'''<section class="top"><div class="in split"><div><h1>Contact us</h1><p class="lead">The quickest way to reach us is by phone.</p>{nums()}</div><dl>{'<div><dt>Area</dt><dd>Gloucester and surrounding areas</dd></div>'}{row('Email',EMAIL,'email address')}{row('Phone lines open',HOURS,'hours')}{row('Business address',ADDRESS,'postal address')}{row('Operator licence',LICENCE,'licence number and council')}</dl></div></section>
-<section class="tell"><div class="in split"><h2>Common questions</h2><div class="faq"><h3>Do I have to book ahead?</h3><p>Yes. Private hire cars can’t be hailed in the street, so every journey is booked before you travel.</p><h3>When is my booking confirmed?</h3><p>Once you’ve heard back from us. Sending a text through this site is a request until we reply.</p><h3>Are your drivers checked?</h3><p>Yes. Our drivers are licensed and DBS vetted.</p>'''+(f'<h3>How can I pay?</h3><p>{fact(PAYMENT,"cash, card or bank transfer")}</p>' if PREVIEW or PAYMENT else '')+'''<h3>Can I book the journey home too?</h3><p>Yes. Mention it when you call, or add it to the booking form under “Anything else”.</p></div></div></section>'''),
+<section class="tell"><div class="in split"><h2>Common questions</h2><div class="faq"><h3>Do I have to book ahead?</h3><p>Yes. Private hire cars can’t be hailed in the street, so every journey is booked before you travel.</p><h3>When is my booking confirmed?</h3><p>Once you’ve heard back from us. Sending the booking form is a request until we reply.</p><h3>Are your drivers checked?</h3><p>Yes. Our drivers are licensed and DBS vetted.</p>'''+(f'<h3>How can I pay?</h3><p>{fact(PAYMENT,"cash, card or bank transfer")}</p>' if PREVIEW or PAYMENT else '')+'''<h3>Can I book the journey home too?</h3><p>Yes. Mention it when you call, or add it to the booking form under “Anything else”.</p></div></div></section>'''),
 ('privacy','Privacy | MSF Private Hire, Gloucester','How MSF Private Hire uses your details.',f'''<section class="top text"><div class="in"><h1>Privacy</h1>{tag('MSF to read and approve this whole page')}
-<h2>This website</h2><p>We don’t use tracking or advertising cookies. The booking form writes a message on your own device. Nothing you type in it reaches us until you send the text yourself. The company that hosts this website may keep technical logs to keep it secure.</p>
-<h2>When you book</h2><p>We use your name, phone number, journey details and anything else you tell us to arrange your trip and carry it out. Private hire operators also have to keep records of bookings and show them to the licensing council or police if asked.</p>
-<h2>Who sees it</h2><p>The driver doing your journey, and anyone we’re legally required to give it to. We don’t sell your details.</p>
+<h2>This website</h2><p>We don’t use tracking or advertising cookies. When you send the booking form, a form service called Web3Forms emails your details to us. It also keeps a copy for a limited time, along with technical details such as your IP address, and may process them outside the UK. Please only include medical details if your driver needs to know them. The company that hosts this website may keep technical logs to keep it secure.</p>
+<h2>When you book</h2><p>We use your name, phone number, email address, journey details and anything else you tell us to arrange your trip and carry it out. Private hire operators also have to keep records of bookings and show them to the licensing council or police if asked.</p>
+<h2>Who sees it</h2><p>The driver doing your journey, the form service that passes your request to us, and anyone we’re legally required to give it to. We don’t sell your details.</p>
 <h2>How long we keep it</h2><p>{fact(KEEP,'how long booking records are kept') or 'Only for as long as our licence and the law require.'}</p>
 <h2>Your rights</h2><p>You can ask to see, correct or delete the details we hold about you. Call {tel(PHONE1)}. If you’re unhappy with our answer you can complain to the <a href="https://ico.org.uk/make-a-complaint/">Information Commissioner’s Office</a>.</p>
 {'<h2>Who we are</h2><p>'+fact(OWNER,'legal name of the owner or company')+'</p>' if PREVIEW or OWNER else ''}</div></section>''')]
@@ -95,7 +100,7 @@ def shell():
     head=f'''<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>{''.join(f'<linearGradient id="{i}" x1="{a}" x2="{b}" y1="0" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#c9a056"/><stop offset=".5" stop-color="#f1e6a8"/><stop offset="1" stop-color="#c9a056"/></linearGradient>' for i,a,b in (('gold',350,1146),('gold2',0,800)))}<path id="lmark" fill-rule="evenodd" d="{L["mark"]}"/><path id="lname" fill-rule="evenodd" d="{L["msf"]}{L["ph"]}"/></defs></svg>
 <header><div class="in"><a class="home" href="@home">{name()}</a><nav aria-label="Main">{''.join(f'<a href="@{a}">{b}</a>' for a,b in NAV)}</nav>{tel(PHONE1,'class="tel"')}<details class="menu"><summary>Menu</summary><div>{''.join(f'<a href="@{a}">{b}</a>' for a,b in [('home','Home')]+NAV+[('book','Book now')])}</div></details></div></header>'''
     foot=f'''<footer><div class="in"><div class="lock">{mark()}{name()}</div><nav aria-label="Footer">{''.join(f'<a href="@{a}">{b}</a>' for a,b in NAV+[('book','Book now'),('privacy','Privacy')])}</nav><p>MSF Private Hire – Transport<br>Gloucester and surrounding areas<br>{tel(PHONE1)}</p></div></footer>
-<nav class="bar" aria-label="Quick booking">{tel(PHONE1).replace('>0','>Call 0')}<a href="@book">Book by text</a></nav>'''
+<nav class="bar" aria-label="Quick booking">{tel(PHONE1).replace('>0','>Call 0')}<a href="@book">Book online</a></nav>'''
     return head,foot
 def write(d,f,s): open(f'out/{d}/{f}','w').write(s)
 def build():
@@ -108,7 +113,7 @@ def build():
     PREVIEW=True; h,f=shell(); link=lambda s:re.sub(r'href="@([\w-]+)"',r'href="#\1"',s)
     views=''.join(f'<main data-page="{s}"{"" if s=="home" else " hidden"}>{b}</main>' for s,_,_,b in pages())
     write('preview','index.html',link(f'''<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><title>MSF Private Hire website</title>
-<meta name="claude:search" content="Full website preview for MSF Private Hire, a Gloucester private hire firm. Black and gold pages for home, nine services, fleet, about, booking, contact and privacy, with a form that writes a booking text and tags on details still to confirm.">
+<meta name="claude:search" content="Full website preview for MSF Private Hire, a Gloucester private hire firm. Black and gold pages for home, nine services, fleet, about, booking, contact and privacy, with a form that emails booking requests and tags on details still to confirm.">
 {vp}<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Figtree:wght@400..600&display=swap"><style>{css}</style></head><body>{h}{views}{f}<script>{{{js}}}</script>{hot}</body></html>'''))
     PREVIEW=False; h,f=shell(); link=lambda s:re.sub(r'href="@([\w-]+)"',lambda m:'href="'+('/' if m[1]=='home' else '/'+m[1])+'"',s)
     write('live','site.css',open('fonts.css').read()+css); write('live','site.js','{'+js+'}'); [shutil.copy(x,'out/live') for x in os.listdir('.') if x.endswith('.woff2')]
