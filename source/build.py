@@ -8,7 +8,7 @@ PHONE2=('07725 139109','+447725139109')
 PHONE2_OK=False           # the 5 is hard to read in the client's notes
 DOMAIN='https://msfprivatehire.co.uk'
 EMAIL=ADDRESS=HOURS=LICENCE=PAYMENT=AIRPORTS=KEEP=OWNER=None   # fill in as text once the client confirms
-FORM_KEY=None             # Web3Forms access key: it sends booking emails to the inbox it was made for, and is safe to publish
+FORM_KEY="871640a7-9e70-4e71-b880-d96dc68092d8"  # Web3Forms access key: it sends booking emails to the inbox it was made for, and is safe to publish
 CARS=[dict(img='car.webp',name='Ford Galaxy',alt='MSF’s red Ford Galaxy',text='A roomy people carrier in deep red, for local trips, luggage runs and long distance journeys.',seats=None)]
 
 L=json.load(open('logo.json')); PREVIEW=True
